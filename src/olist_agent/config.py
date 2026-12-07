@@ -8,3 +8,4 @@ RAW_DIR = Path(os.environ.get("OLIST_RAW_DIR", PROJECT_ROOT / "data" / "raw"))
 WAREHOUSE_PATH = Path(
     os.environ.get("OLIST_WAREHOUSE_PATH", PROJECT_ROOT / "data" / "warehouse.duckdb")
 )
+MARTS_DOCS_PATH = PROJECT_ROOT / "dbt" / "models" / "marts" / "_marts.yml"

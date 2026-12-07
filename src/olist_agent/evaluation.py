@@ -7,11 +7,12 @@ row order only matters for questions marked ``ordered``.
 
 from __future__ import annotations
 
+import json
 import math
 import time
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -176,6 +177,27 @@ def summarize(results: Sequence[QuestionResult]) -> EvalSummary:
         output_tokens=sum(r.output_tokens for r in results),
         accuracy_by_difficulty=by_difficulty,
     )
+
+
+def cost_usd(summary: EvalSummary, input_price: float, output_price: float) -> float:
+    """Cost of a run given prices in USD per 1M input/output tokens."""
+    return (summary.input_tokens * input_price + summary.output_tokens * output_price) / 1_000_000
+
+
+def save_results(
+    path: Path,
+    summary: EvalSummary,
+    results: Sequence[QuestionResult],
+    metadata: dict[str, Any],
+) -> None:
+    """Write a run's metadata, summary and per-question results as JSON."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "metadata": metadata,
+        "summary": asdict(summary),
+        "results": [asdict(result) for result in results],
+    }
+    path.write_text(json.dumps(payload, indent=2, default=str))
 
 
 def _share(flags: Any) -> float:
