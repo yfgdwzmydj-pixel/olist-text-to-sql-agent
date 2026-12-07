@@ -16,6 +16,16 @@ Rules:
 - Round decimal results to 2 places.
 - Return only the SQL inside a ```sql code block, with no explanation."""
 
+RETRY_PROMPT = """{question}
+
+Your previous query failed.
+Query:
+{sql}
+Error:
+{error}
+
+Write a corrected query."""
+
 _CODE_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
@@ -29,9 +39,16 @@ def extract_sql(text: str) -> str | None:
 def make_generate_sql(llm: LLM) -> Node:
     def generate_sql(state: AgentState) -> dict[str, Any]:
         system = SYSTEM_PROMPT.format(schema=state["schema_prompt"])
-        response = llm.complete(system, state["question"])
+        user = state["question"]
+        if state.get("error"):
+            user = RETRY_PROMPT.format(
+                question=state["question"], sql=state.get("sql"), error=state["error"]
+            )
+        response = llm.complete(system, user)
         return {
             "sql": extract_sql(response.text),
+            "error": None,
+            "attempts": state.get("attempts", 0) + 1,
             "input_tokens": response.input_tokens,
             "output_tokens": response.output_tokens,
         }

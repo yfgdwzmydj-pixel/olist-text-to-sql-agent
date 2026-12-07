@@ -18,6 +18,7 @@ from olist_agent.agent.factory import (
     as_eval_agent,
     build_baseline_agent,
     build_retrieval_agent,
+    build_validated_agent,
     model_name,
 )
 from olist_agent.config import PROJECT_ROOT, WAREHOUSE_PATH
@@ -41,7 +42,11 @@ DEFAULT_INPUT_PRICE = 0.40
 DEFAULT_OUTPUT_PRICE = 1.60
 DEFAULT_EMBEDDING_PRICE = 0.02
 
-AGENTS = {"baseline": build_baseline_agent, "retrieval": build_retrieval_agent}
+AGENTS = {
+    "baseline": build_baseline_agent,
+    "retrieval": build_retrieval_agent,
+    "validated": build_validated_agent,
+}
 
 
 def main() -> int:
@@ -82,6 +87,8 @@ def main() -> int:
     for difficulty, accuracy in summary.accuracy_by_difficulty.items():
         print(f"    {difficulty:<7}: {accuracy:.1%}")
     print(f"  invalid SQL rate   : {summary.invalid_sql_rate:.1%}")
+    retried = sum(result.attempts > 1 for result in results)
+    print(f"  questions retried  : {retried}")
     print(f"  latency p50 / p95  : {summary.latency_p50_s:.2f}s / {summary.latency_p95_s:.2f}s")
     print(f"  tokens in / out    : {summary.input_tokens:,} / {summary.output_tokens:,}")
     print(f"  embedding tokens   : {summary.embedding_tokens:,}")

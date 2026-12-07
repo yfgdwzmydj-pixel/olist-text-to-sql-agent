@@ -9,6 +9,7 @@ class AgentState(TypedDict, total=False):
     tables: list[str]  # tables given to the LLM
     schema_prompt: str
     sql: str | None
+    attempts: int  # SQL generation attempts so far
     columns: list[str]
     rows: list[tuple[Any, ...]]
     error: str | None

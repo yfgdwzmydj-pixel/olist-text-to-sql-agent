@@ -43,6 +43,7 @@ class AgentAnswer:
     input_tokens: int = 0
     output_tokens: int = 0
     embedding_tokens: int = 0
+    attempts: int = 1
 
 
 class Agent(Protocol):
@@ -59,6 +60,7 @@ class QuestionResult:
     input_tokens: int
     output_tokens: int
     embedding_tokens: int
+    attempts: int
     sql: str | None
     error: str | None = None
 
@@ -155,6 +157,7 @@ def evaluate(
                 input_tokens=answer.input_tokens,
                 output_tokens=answer.output_tokens,
                 embedding_tokens=answer.embedding_tokens,
+                attempts=answer.attempts,
                 sql=answer.sql,
                 error=error,
             )

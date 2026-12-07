@@ -96,3 +96,50 @@ def test_load_tables_merges_docs_with_column_types(
         "  - id (INTEGER): Order key.\n"
         "  - total (DECIMAL(3,1)): Order total."
     )
+
+
+def test_retry_fixes_invalid_sql_using_error_feedback(
+    connection: duckdb.DuckDBPyConnection,
+) -> None:
+    llm = FakeLLM(
+        "SELECT missing FROM marts.orders",  # database error
+        "SELECT sum(total) FROM marts.orders",  # fixed
+        "Revenue is 30.5 BRL.",
+    )
+    graph = build_graph(
+        llm, connection, make_full_schema([ORDERS]), allowed_tables={"orders"}, max_retries=2
+    )
+
+    state = ask(graph, "What is total revenue?")
+
+    assert state["attempts"] == 2
+    assert state["rows"] == [(30.5,)]
+    retry_prompt = llm.prompts[1][1]
+    assert "SELECT missing FROM marts.orders" in retry_prompt
+    assert retry_prompt.count("missing") >= 2  # in the failed SQL and in the DB error
+
+
+def test_unsafe_sql_is_blocked_and_retried(connection: duckdb.DuckDBPyConnection) -> None:
+    llm = FakeLLM("DROP TABLE marts.orders", "SELECT count(*) FROM marts.orders", "There are 2.")
+    graph = build_graph(
+        llm, connection, make_full_schema([ORDERS]), allowed_tables={"orders"}, max_retries=1
+    )
+
+    state = ask(graph, "How many orders?")
+
+    assert state["rows"] == [(2,)]
+    assert "Validation failed" in llm.prompts[1][1]
+    assert connection.execute("SELECT count(*) FROM marts.orders").fetchone() == (2,)
+
+
+def test_gives_up_after_max_retries(connection: duckdb.DuckDBPyConnection) -> None:
+    llm = FakeLLM("SELECT nope FROM marts.orders", "SELECT nope2 FROM marts.orders")
+    graph = build_graph(
+        llm, connection, make_full_schema([ORDERS]), allowed_tables={"orders"}, max_retries=1
+    )
+
+    state = ask(graph, "q")
+
+    assert state["attempts"] == 2
+    assert state["answer"].startswith("Sorry, I couldn't answer that")
+    assert len(llm.prompts) == 2  # no answer-LLM call when giving up

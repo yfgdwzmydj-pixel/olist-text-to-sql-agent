@@ -15,6 +15,7 @@ from olist_agent.evaluation import Agent, AgentAnswer
 
 DEFAULT_MODEL = "gpt-4.1-mini"
 RETRIEVAL_TOP_K = 4
+MAX_RETRIES = 2
 
 
 def model_name() -> str:
@@ -35,6 +36,18 @@ def build_retrieval_agent(connection: duckdb.DuckDBPyConnection) -> Any:
     return build_graph(OpenAIChat(model_name()), connection, schema_node)
 
 
+def build_validated_agent(connection: duckdb.DuckDBPyConnection) -> Any:
+    """Full schema plus SQL validation and up to ``MAX_RETRIES`` error-driven retries."""
+    tables = load_tables(MARTS_DOCS_PATH, connection)
+    return build_graph(
+        OpenAIChat(model_name()),
+        connection,
+        make_full_schema(tables),
+        allowed_tables={table.name for table in tables},
+        max_retries=MAX_RETRIES,
+    )
+
+
 def as_eval_agent(graph: Any) -> Agent:
     """Adapt the graph to the evaluation ``Agent`` interface."""
 
@@ -45,6 +58,7 @@ def as_eval_agent(graph: Any) -> Agent:
             input_tokens=state.get("input_tokens", 0),
             output_tokens=state.get("output_tokens", 0),
             embedding_tokens=state.get("embedding_tokens", 0),
+            attempts=state.get("attempts", 1),
         )
 
     return answer
