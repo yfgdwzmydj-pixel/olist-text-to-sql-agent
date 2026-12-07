@@ -1,0 +1,1005 @@
+# Text-to-SQL eval set for the Olist marts.
+#
+# Each question has a correct ("gold") SQL query, checked against the warehouse with
+# `python evals/run.py --check-gold`. Results are compared as sets of rows (column names
+# ignored, numbers rounded to 2 decimals). `ordered: true` means row order also matters.
+#
+# Conventions used in the questions:
+#   - "revenue" = sum of fct_orders.order_total (items + freight) unless stated otherwise
+#   - "item revenue" = sum of fct_order_items.price
+#   - "customers" = distinct customer_unique_id (real people)
+#   - percentages are 0-100
+
+questions:
+  # ---------------------------------------------------------------- easy
+  - id: e01
+    difficulty: easy
+    question: How many orders are in the dataset?
+    sql: SELECT count(*) FROM marts.fct_orders
+
+  - id: e02
+    difficulty: easy
+    question: How many orders have the status delivered?
+    sql: SELECT count(*) FROM marts.fct_orders WHERE order_status = 'delivered'
+
+  - id: e03
+    difficulty: easy
+    question: How many orders were canceled?
+    sql: SELECT count(*) FROM marts.fct_orders WHERE order_status = 'canceled'
+
+  - id: e04
+    difficulty: easy
+    question: How many unique customers are there, counting real people rather than per-order customer ids?
+    sql: SELECT count(DISTINCT customer_unique_id) FROM marts.dim_customers
+
+  - id: e05
+    difficulty: easy
+    question: How many sellers are on the marketplace?
+    sql: SELECT count(*) FROM marts.dim_sellers
+
+  - id: e06
+    difficulty: easy
+    question: How many products are in the catalog?
+    sql: SELECT count(*) FROM marts.dim_products
+
+  - id: e07
+    difficulty: easy
+    question: How many distinct product categories are there, including 'unknown'?
+    sql: SELECT count(DISTINCT category) FROM marts.dim_products
+
+  - id: e08
+    difficulty: easy
+    question: What is the total revenue (order total including freight) of delivered orders?
+    sql: SELECT round(sum(order_total), 2) FROM marts.fct_orders WHERE order_status = 'delivered'
+
+  - id: e09
+    difficulty: easy
+    question: What is the average order value (order total including freight) of delivered orders?
+    sql: SELECT round(avg(order_total), 2) FROM marts.fct_orders WHERE order_status = 'delivered'
+
+  - id: e10
+    difficulty: easy
+    question: What is the average review score across all reviews?
+    sql: SELECT round(avg(review_score), 2) FROM marts.fct_reviews
+
+  - id: e11
+    difficulty: easy
+    question: How many orders are there for each order status?
+    sql: SELECT order_status, count(*) FROM marts.fct_orders GROUP BY order_status
+
+  - id: e12
+    difficulty: easy
+    question: How many unique customers are there in each state?
+    sql: |
+      SELECT state, count(DISTINCT customer_unique_id)
+      FROM marts.dim_customers
+      GROUP BY state
+
+  - id: e13
+    difficulty: easy
+    question: How many sellers are there in each state?
+    sql: SELECT state, count(*) FROM marts.dim_sellers GROUP BY state
+
+  - id: e14
+    difficulty: easy
+    question: How many payments were made with each payment type?
+    sql: SELECT payment_type, count(*) FROM marts.fct_payments GROUP BY payment_type
+
+  - id: e15
+    difficulty: easy
+    question: What is the total amount paid for each payment type?
+    sql: |
+      SELECT payment_type, round(sum(payment_value), 2)
+      FROM marts.fct_payments
+      GROUP BY payment_type
+
+  - id: e16
+    difficulty: easy
+    question: What is the average number of instalments for credit card payments?
+    sql: |
+      SELECT round(avg(payment_installments), 2)
+      FROM marts.fct_payments
+      WHERE payment_type = 'credit_card'
+
+  - id: e17
+    difficulty: easy
+    question: How many reviews have a score of 5?
+    sql: SELECT count(*) FROM marts.fct_reviews WHERE review_score = 5
+
+  - id: e18
+    difficulty: easy
+    question: How many reviews have a score of 1?
+    sql: SELECT count(*) FROM marts.fct_reviews WHERE review_score = 1
+
+  - id: e19
+    difficulty: easy
+    question: How many reviews are there for each review score?
+    sql: SELECT review_score, count(*) FROM marts.fct_reviews GROUP BY review_score
+
+  - id: e20
+    difficulty: easy
+    question: On what date was the first order placed?
+    sql: SELECT min(purchased_at)::DATE FROM marts.fct_orders
+
+  - id: e21
+    difficulty: easy
+    question: On what date was the most recent order placed?
+    sql: SELECT max(purchased_at)::DATE FROM marts.fct_orders
+
+  - id: e22
+    difficulty: easy
+    question: What is the average number of days from purchase to delivery, for orders that were delivered to the customer?
+    sql: SELECT round(avg(delivery_days), 2) FROM marts.fct_orders WHERE delivery_days IS NOT NULL
+
+  - id: e23
+    difficulty: easy
+    question: What percentage of orders delivered to the customer arrived on or before the estimated delivery date?
+    sql: |
+      SELECT round(100.0 * avg(CASE WHEN is_delivered_on_time THEN 1 ELSE 0 END), 2)
+      FROM marts.fct_orders
+      WHERE is_delivered_on_time IS NOT NULL
+
+  - id: e24
+    difficulty: easy
+    question: What is the highest price of a single item ever sold?
+    sql: SELECT max(price) FROM marts.fct_order_items
+
+  - id: e25
+    difficulty: easy
+    question: What is the average freight value per order item?
+    sql: SELECT round(avg(freight_value), 2) FROM marts.fct_order_items
+
+  - id: e26
+    difficulty: easy
+    question: How many orders contain more than one item?
+    sql: SELECT count(*) FROM marts.fct_orders WHERE item_count > 1
+
+  - id: e27
+    difficulty: easy
+    question: What is the total freight charged across all orders?
+    sql: SELECT round(sum(freight_total), 2) FROM marts.fct_orders
+
+  - id: e28
+    difficulty: easy
+    question: How many orders were placed in 2017?
+    sql: SELECT count(*) FROM marts.fct_orders WHERE year(purchased_at) = 2017
+
+  - id: e29
+    difficulty: easy
+    question: How many orders were placed in 2018?
+    sql: SELECT count(*) FROM marts.fct_orders WHERE year(purchased_at) = 2018
+
+  - id: e30
+    difficulty: easy
+    question: How many reviews include a written comment message?
+    sql: SELECT count(*) FROM marts.fct_reviews WHERE comment_message IS NOT NULL
+
+  - id: e31
+    difficulty: easy
+    question: What is the weight in grams of the heaviest product?
+    sql: SELECT max(weight_g) FROM marts.dim_products
+
+  - id: e32
+    difficulty: easy
+    question: How many products have an unknown category?
+    sql: SELECT count(*) FROM marts.dim_products WHERE category = 'unknown'
+
+  - id: e33
+    difficulty: easy
+    question: How many sellers are based in the state of Sao Paulo (SP)?
+    sql: SELECT count(*) FROM marts.dim_sellers WHERE state = 'SP'
+
+  - id: e34
+    difficulty: easy
+    question: How many unique customers are in the state of Rio de Janeiro (RJ)?
+    sql: SELECT count(DISTINCT customer_unique_id) FROM marts.dim_customers WHERE state = 'RJ'
+
+  - id: e35
+    difficulty: easy
+    question: What is the largest single payment value?
+    sql: SELECT max(payment_value) FROM marts.fct_payments
+
+  - id: e36
+    difficulty: easy
+    question: How many orders were paid at least partly with boleto?
+    sql: SELECT count(DISTINCT order_id) FROM marts.fct_payments WHERE payment_type = 'boleto'
+
+  # -------------------------------------------------------------- medium
+  - id: m01
+    difficulty: medium
+    question: What are the top 10 product categories by item revenue (sum of item prices)? Show category and item revenue, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category, round(sum(i.price), 2) AS item_revenue
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY item_revenue DESC
+      LIMIT 10
+
+  - id: m02
+    difficulty: medium
+    question: What are the top 5 product categories by number of items sold? Show category and item count, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category, count(*) AS items_sold
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY items_sold DESC
+      LIMIT 5
+
+  - id: m03
+    difficulty: medium
+    question: How many orders were placed in each month of 2017? Show month number (1-12) and order count, in month order.
+    ordered: true
+    sql: |
+      SELECT month(purchased_at) AS month, count(*)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2017
+      GROUP BY month
+      ORDER BY month
+
+  - id: m04
+    difficulty: medium
+    question: What was the delivered revenue (order total) in each month of 2018? Show month number (1-12) and revenue, in month order.
+    ordered: true
+    sql: |
+      SELECT month(purchased_at) AS month, round(sum(order_total), 2)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2018 AND order_status = 'delivered'
+      GROUP BY month
+      ORDER BY month
+
+  - id: m05
+    difficulty: medium
+    question: Who are the top 10 sellers by item revenue (sum of item prices)? Show seller_id and item revenue, highest first.
+    ordered: true
+    sql: |
+      SELECT seller_id, round(sum(price), 2) AS item_revenue
+      FROM marts.fct_order_items
+      GROUP BY seller_id
+      ORDER BY item_revenue DESC
+      LIMIT 10
+
+  - id: m06
+    difficulty: medium
+    question: Which 5 customer states generated the most delivered revenue (order total)? Show state and revenue, highest first.
+    ordered: true
+    sql: |
+      SELECT c.state, round(sum(o.order_total), 2) AS revenue
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE o.order_status = 'delivered'
+      GROUP BY c.state
+      ORDER BY revenue DESC
+      LIMIT 5
+
+  - id: m07
+    difficulty: medium
+    question: Which 5 seller states sold the most items? Show seller state and item count, highest first.
+    ordered: true
+    sql: |
+      SELECT s.state, count(*) AS items_sold
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_sellers AS s ON i.seller_id = s.seller_id
+      GROUP BY s.state
+      ORDER BY items_sold DESC
+      LIMIT 5
+
+  - id: m08
+    difficulty: medium
+    question: What is the average delivery time in days for each customer state, for delivered orders? Show state and average days, slowest first.
+    ordered: true
+    sql: |
+      SELECT c.state, round(avg(o.delivery_days), 2) AS avg_days
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE o.delivery_days IS NOT NULL
+      GROUP BY c.state
+      ORDER BY avg_days DESC
+
+  - id: m09
+    difficulty: medium
+    question: For each customer state, what percentage of orders delivered to the customer arrived on time?
+    sql: |
+      SELECT c.state,
+             round(100.0 * avg(CASE WHEN o.is_delivered_on_time THEN 1 ELSE 0 END), 2)
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE o.is_delivered_on_time IS NOT NULL
+      GROUP BY c.state
+
+  - id: m10
+    difficulty: medium
+    question: How many orders were placed in each year?
+    sql: SELECT year(purchased_at), count(*) FROM marts.fct_orders GROUP BY 1
+
+  - id: m11
+    difficulty: medium
+    question: What is the average payment value for each payment type?
+    sql: |
+      SELECT payment_type, round(avg(payment_value), 2)
+      FROM marts.fct_payments
+      GROUP BY payment_type
+
+  - id: m12
+    difficulty: medium
+    question: How many orders were placed on each day of the week? Use ISO day numbers (1 = Monday, 7 = Sunday).
+    sql: SELECT isodow(purchased_at), count(*) FROM marts.fct_orders GROUP BY 1
+
+  - id: m13
+    difficulty: medium
+    question: How many orders were placed in each hour of the day (0-23)?
+    sql: SELECT hour(purchased_at), count(*) FROM marts.fct_orders GROUP BY 1
+
+  - id: m14
+    difficulty: medium
+    question: Which seller state has the highest item revenue (sum of item prices)? Show the state and item revenue.
+    sql: |
+      SELECT s.state, round(sum(i.price), 2) AS item_revenue
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_sellers AS s ON i.seller_id = s.seller_id
+      GROUP BY s.state
+      ORDER BY item_revenue DESC
+      LIMIT 1
+
+  - id: m15
+    difficulty: medium
+    question: Which 10 product categories have the highest average item price? Show category and average price, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category, round(avg(i.price), 2) AS avg_price
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY avg_price DESC
+      LIMIT 10
+
+  - id: m16
+    difficulty: medium
+    question: What was the item revenue (sum of item prices) of the health_beauty category for orders placed in 2018?
+    sql: |
+      SELECT round(sum(i.price), 2)
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      WHERE p.category = 'health_beauty' AND year(i.purchased_at) = 2018
+
+  - id: m17
+    difficulty: medium
+    question: Which 10 product categories have the most distinct sellers? Show category and seller count, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category, count(DISTINCT i.seller_id) AS sellers
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY sellers DESC, p.category
+      LIMIT 10
+
+  - id: m18
+    difficulty: medium
+    question: What is the average order review score for orders delivered on time compared with orders delivered late? Show the on-time flag and average score.
+    sql: |
+      SELECT is_delivered_on_time, round(avg(review_score), 2)
+      FROM marts.fct_orders
+      WHERE is_delivered_on_time IS NOT NULL
+      GROUP BY is_delivered_on_time
+
+  - id: m19
+    difficulty: medium
+    question: How many orders were canceled in each year?
+    sql: |
+      SELECT year(purchased_at), count(*)
+      FROM marts.fct_orders
+      WHERE order_status = 'canceled'
+      GROUP BY 1
+
+  - id: m20
+    difficulty: medium
+    question: What was the delivered revenue (order total) in each quarter of 2017? Show quarter number (1-4) and revenue.
+    sql: |
+      SELECT quarter(purchased_at), round(sum(order_total), 2)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2017 AND order_status = 'delivered'
+      GROUP BY 1
+
+  - id: m21
+    difficulty: medium
+    question: Which 10 customer cities placed the most orders? Show city and order count, highest first.
+    ordered: true
+    sql: |
+      SELECT c.city, count(*) AS orders
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      GROUP BY c.city
+      ORDER BY orders DESC
+      LIMIT 10
+
+  - id: m22
+    difficulty: medium
+    question: Which 5 customer states have the highest average freight per order? Show state and average freight, highest first.
+    ordered: true
+    sql: |
+      SELECT c.state, round(avg(o.freight_total), 2) AS avg_freight
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      GROUP BY c.state
+      ORDER BY avg_freight DESC
+      LIMIT 5
+
+  - id: m23
+    difficulty: medium
+    question: What percentage of all payments (by count) used each payment type?
+    sql: |
+      SELECT payment_type, round(100.0 * count(*) / sum(count(*)) OVER (), 2)
+      FROM marts.fct_payments
+      GROUP BY payment_type
+
+  - id: m24
+    difficulty: medium
+    question: How many products have been sold at least 10 times (as order items)?
+    sql: |
+      SELECT count(*)
+      FROM (
+          SELECT product_id FROM marts.fct_order_items GROUP BY product_id HAVING count(*) >= 10
+      )
+
+  - id: m25
+    difficulty: medium
+    question: Which 5 products sold the most units (order items)? Show product_id and units, highest first.
+    ordered: true
+    sql: |
+      SELECT product_id, count(*) AS units
+      FROM marts.fct_order_items
+      GROUP BY product_id
+      ORDER BY units DESC
+      LIMIT 5
+
+  - id: m26
+    difficulty: medium
+    question: What was the average review score for reviews created in each month of 2018? Show month number (1-12) and average score.
+    sql: |
+      SELECT month(created_at), round(avg(review_score), 2)
+      FROM marts.fct_reviews
+      WHERE year(created_at) = 2018
+      GROUP BY 1
+
+  - id: m27
+    difficulty: medium
+    question: Which 5 customer states have the most reviews with a score of 1? Show state and count, highest first.
+    ordered: true
+    sql: |
+      SELECT c.state, count(*) AS one_star_reviews
+      FROM marts.fct_reviews AS r
+      JOIN marts.fct_orders AS o ON r.order_id = o.order_id
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE r.review_score = 1
+      GROUP BY c.state
+      ORDER BY one_star_reviews DESC
+      LIMIT 5
+
+  - id: m28
+    difficulty: medium
+    question: For the 5 categories with the most products in the catalog, what is the average number of photos per product? Show category and average photos.
+    sql: |
+      SELECT category, round(avg(photos_count), 2)
+      FROM marts.dim_products
+      WHERE category IN (
+          SELECT category FROM marts.dim_products
+          GROUP BY category ORDER BY count(*) DESC LIMIT 5
+      )
+      GROUP BY category
+
+  - id: m29
+    difficulty: medium
+    question: What is the item revenue (sum of item prices) by seller state? Show seller state and item revenue, highest first.
+    ordered: true
+    sql: |
+      SELECT s.state, round(sum(i.price), 2) AS item_revenue
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_sellers AS s ON i.seller_id = s.seller_id
+      GROUP BY s.state
+      ORDER BY item_revenue DESC
+
+  - id: m30
+    difficulty: medium
+    question: How many orders were delivered after the estimated delivery date?
+    sql: SELECT count(*) FROM marts.fct_orders WHERE is_delivered_on_time = false
+
+  - id: m31
+    difficulty: medium
+    question: What is the average time in hours between purchase and payment approval, for approved orders?
+    sql: |
+      SELECT round(avg(date_diff('second', purchased_at, approved_at)) / 3600.0, 2)
+      FROM marts.fct_orders
+      WHERE approved_at IS NOT NULL
+
+  - id: m32
+    difficulty: medium
+    question: In each month of 2018, how many orders had an order total above 500? Show month number (1-12) and count.
+    sql: |
+      SELECT month(purchased_at), count(*)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2018 AND order_total > 500
+      GROUP BY 1
+
+  - id: m33
+    difficulty: medium
+    question: Which 5 customer states have the highest average order total for delivered orders? Show state and average order total, highest first.
+    ordered: true
+    sql: |
+      SELECT c.state, round(avg(o.order_total), 2) AS avg_order_total
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE o.order_status = 'delivered'
+      GROUP BY c.state
+      ORDER BY avg_order_total DESC
+      LIMIT 5
+
+  - id: m34
+    difficulty: medium
+    question: How many unique customers placed more than one order?
+    sql: |
+      SELECT count(*)
+      FROM (
+          SELECT customer_unique_id FROM marts.fct_orders
+          GROUP BY customer_unique_id HAVING count(*) > 1
+      )
+
+  - id: m35
+    difficulty: medium
+    question: Which 5 product categories have the highest total freight charged on their items? Show category and total freight, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category, round(sum(i.freight_value), 2) AS total_freight
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY total_freight DESC
+      LIMIT 5
+
+  - id: m36
+    difficulty: medium
+    question: How many sellers have sold products in more than 5 different categories?
+    sql: |
+      SELECT count(*)
+      FROM (
+          SELECT i.seller_id
+          FROM marts.fct_order_items AS i
+          JOIN marts.dim_products AS p ON i.product_id = p.product_id
+          GROUP BY i.seller_id
+          HAVING count(DISTINCT p.category) > 5
+      )
+
+  - id: m37
+    difficulty: medium
+    question: How many credit card payments were split into 10 or more instalments?
+    sql: |
+      SELECT count(*)
+      FROM marts.fct_payments
+      WHERE payment_type = 'credit_card' AND payment_installments >= 10
+
+  - id: m38
+    difficulty: medium
+    question: Which 5 product categories appear in the most orders with a 1-star review? Show category and number of distinct orders, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category, count(DISTINCT r.order_id) AS orders
+      FROM marts.fct_reviews AS r
+      JOIN marts.fct_order_items AS i ON r.order_id = i.order_id
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      WHERE r.review_score = 1
+      GROUP BY p.category
+      ORDER BY orders DESC
+      LIMIT 5
+
+  - id: m39
+    difficulty: medium
+    question: What was the average delivery time in days for orders purchased in each month of 2017? Show month number (1-12) and average days.
+    sql: |
+      SELECT month(purchased_at), round(avg(delivery_days), 2)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2017 AND delivery_days IS NOT NULL
+      GROUP BY 1
+
+  # ---------------------------------------------------------------- hard
+  - id: h01
+    difficulty: hard
+    question: For each month of 2017, what was the delivered revenue (order total) and its percentage change from the previous month? Show month number, revenue and percentage change, in month order.
+    ordered: true
+    sql: |
+      WITH monthly AS (
+          SELECT month(purchased_at) AS month, sum(order_total) AS revenue
+          FROM marts.fct_orders
+          WHERE year(purchased_at) = 2017 AND order_status = 'delivered'
+          GROUP BY month
+      )
+      SELECT month,
+             round(revenue, 2),
+             round(100.0 * (revenue - lag(revenue) OVER (ORDER BY month))
+                   / lag(revenue) OVER (ORDER BY month), 2)
+      FROM monthly
+      ORDER BY month
+
+  - id: h02
+    difficulty: hard
+    question: What were the top 3 product categories by item revenue (sum of item prices) in each of 2017 and 2018? Show year, category and item revenue.
+    sql: |
+      WITH ranked AS (
+          SELECT year(i.purchased_at) AS year,
+                 p.category,
+                 sum(i.price) AS item_revenue,
+                 row_number() OVER (
+                     PARTITION BY year(i.purchased_at) ORDER BY sum(i.price) DESC
+                 ) AS rank
+          FROM marts.fct_order_items AS i
+          JOIN marts.dim_products AS p ON i.product_id = p.product_id
+          WHERE year(i.purchased_at) IN (2017, 2018)
+          GROUP BY year, p.category
+      )
+      SELECT year, category, round(item_revenue, 2) FROM ranked WHERE rank <= 3
+
+  - id: h03
+    difficulty: hard
+    question: What percentage of unique customers placed more than one order?
+    sql: |
+      SELECT round(100.0 * avg(CASE WHEN orders > 1 THEN 1 ELSE 0 END), 2)
+      FROM (
+          SELECT customer_unique_id, count(*) AS orders
+          FROM marts.fct_orders
+          GROUP BY customer_unique_id
+      )
+
+  - id: h04
+    difficulty: hard
+    question: Which 5 customer states have the largest share of total delivered revenue (order total)? Show state and percentage share, highest first.
+    ordered: true
+    sql: |
+      SELECT c.state,
+             round(100.0 * sum(o.order_total) / sum(sum(o.order_total)) OVER (), 2) AS share
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE o.order_status = 'delivered'
+      GROUP BY c.state
+      ORDER BY share DESC
+      LIMIT 5
+
+  - id: h05
+    difficulty: hard
+    question: What was the cumulative delivered revenue (order total) by month in 2018? Show month number and running total, in month order.
+    ordered: true
+    sql: |
+      SELECT month(purchased_at) AS month,
+             round(sum(sum(order_total)) OVER (ORDER BY month(purchased_at)), 2)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2018 AND order_status = 'delivered'
+      GROUP BY month
+      ORDER BY month
+
+  - id: h06
+    difficulty: hard
+    question: Among sellers with at least 100 distinct orders, which 10 have the highest average order review score? Show seller_id and average score, highest first.
+    ordered: true
+    sql: |
+      WITH seller_orders AS (
+          SELECT DISTINCT seller_id, order_id FROM marts.fct_order_items
+      )
+      SELECT so.seller_id, round(avg(o.review_score), 2) AS avg_score
+      FROM seller_orders AS so
+      JOIN marts.fct_orders AS o ON so.order_id = o.order_id
+      GROUP BY so.seller_id
+      HAVING count(*) >= 100
+      ORDER BY avg(o.review_score) DESC, so.seller_id
+      LIMIT 10
+
+  - id: h07
+    difficulty: hard
+    question: Which 5 customer states have the longest average transit time in days from carrier pickup to delivery to the customer? Show state and average days, longest first.
+    ordered: true
+    sql: |
+      SELECT c.state,
+             round(avg(date_diff('day', o.delivered_to_carrier_at, o.delivered_to_customer_at)), 2)
+                 AS avg_transit_days
+      FROM marts.fct_orders AS o
+      JOIN marts.dim_customers AS c ON o.customer_id = c.customer_id
+      WHERE o.delivered_to_carrier_at IS NOT NULL AND o.delivered_to_customer_at IS NOT NULL
+      GROUP BY c.state
+      ORDER BY avg_transit_days DESC
+      LIMIT 5
+
+  - id: h08
+    difficulty: hard
+    question: For each month of 2018, what percentage of orders delivered to the customer arrived late? Show month number and percentage late.
+    sql: |
+      SELECT month(purchased_at),
+             round(100.0 * avg(CASE WHEN is_delivered_on_time THEN 0 ELSE 1 END), 2)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2018 AND is_delivered_on_time IS NOT NULL
+      GROUP BY 1
+
+  - id: h09
+    difficulty: hard
+    question: Which 10 unique customers have spent the most on delivered orders (sum of order total)? Show customer_unique_id and total spent, highest first.
+    ordered: true
+    sql: |
+      SELECT customer_unique_id, round(sum(order_total), 2) AS total_spent
+      FROM marts.fct_orders
+      WHERE order_status = 'delivered'
+      GROUP BY customer_unique_id
+      ORDER BY total_spent DESC
+      LIMIT 10
+
+  - id: h10
+    difficulty: hard
+    question: Which 5 product categories have the largest share of total item revenue (sum of item prices)? Show category and percentage share, highest first.
+    ordered: true
+    sql: |
+      SELECT p.category,
+             round(100.0 * sum(i.price) / sum(sum(i.price)) OVER (), 2) AS share
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY share DESC
+      LIMIT 5
+
+  - id: h11
+    difficulty: hard
+    question: What is the average order review score by delivery time bucket ('0-7', '8-14', '15-21', '22+' days)? Show bucket and average score.
+    sql: |
+      SELECT CASE
+                 WHEN delivery_days <= 7 THEN '0-7'
+                 WHEN delivery_days <= 14 THEN '8-14'
+                 WHEN delivery_days <= 21 THEN '15-21'
+                 ELSE '22+'
+             END AS bucket,
+             round(avg(review_score), 2)
+      FROM marts.fct_orders
+      WHERE delivery_days IS NOT NULL
+      GROUP BY bucket
+
+  - id: h12
+    difficulty: hard
+    question: How many new unique customers placed their first order in each year? Show year and number of new customers.
+    sql: |
+      SELECT year(first_order_at), count(*)
+      FROM (
+          SELECT customer_unique_id, min(purchased_at) AS first_order_at
+          FROM marts.fct_orders
+          GROUP BY customer_unique_id
+      )
+      GROUP BY 1
+
+  - id: h13
+    difficulty: hard
+    question: What was the median order total of delivered orders in each year?
+    sql: |
+      SELECT year(purchased_at), round(median(order_total), 2)
+      FROM marts.fct_orders
+      WHERE order_status = 'delivered'
+      GROUP BY 1
+
+  - id: h14
+    difficulty: hard
+    question: For each seller state, which seller has the highest item revenue (sum of item prices)? Show state, seller_id and item revenue.
+    sql: |
+      WITH seller_revenue AS (
+          SELECT s.state, i.seller_id, sum(i.price) AS item_revenue
+          FROM marts.fct_order_items AS i
+          JOIN marts.dim_sellers AS s ON i.seller_id = s.seller_id
+          GROUP BY s.state, i.seller_id
+      )
+      SELECT state, seller_id, round(item_revenue, 2)
+      FROM seller_revenue
+      QUALIFY row_number() OVER (PARTITION BY state ORDER BY item_revenue DESC, seller_id) = 1
+
+  - id: h15
+    difficulty: hard
+    question: Which 5 product categories had the largest absolute increase in item revenue (sum of item prices) from 2017 to 2018? Show category and the increase, largest first.
+    ordered: true
+    sql: |
+      SELECT p.category,
+             round(
+                 sum(CASE WHEN year(i.purchased_at) = 2018 THEN i.price ELSE 0 END)
+                 - sum(CASE WHEN year(i.purchased_at) = 2017 THEN i.price ELSE 0 END),
+                 2
+             ) AS increase
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      GROUP BY p.category
+      ORDER BY increase DESC
+      LIMIT 5
+
+  - id: h16
+    difficulty: hard
+    question: What percentage of the total payment value was paid with each payment type?
+    sql: |
+      SELECT payment_type,
+             round(100.0 * sum(payment_value) / sum(sum(payment_value)) OVER (), 2)
+      FROM marts.fct_payments
+      GROUP BY payment_type
+
+  - id: h17
+    difficulty: hard
+    question: For unique customers with at least two orders, what is the average number of days between their first and second order?
+    sql: |
+      WITH ordered_orders AS (
+          SELECT customer_unique_id,
+                 purchased_at,
+                 row_number() OVER (
+                     PARTITION BY customer_unique_id ORDER BY purchased_at
+                 ) AS order_number
+          FROM marts.fct_orders
+      )
+      SELECT round(avg(date_diff('day', first.purchased_at, second.purchased_at)), 2)
+      FROM ordered_orders AS first
+      JOIN ordered_orders AS second
+          ON first.customer_unique_id = second.customer_unique_id
+         AND first.order_number = 1
+         AND second.order_number = 2
+
+  - id: h18
+    difficulty: hard
+    question: What percentage of order items were sold by a seller in the same state as the customer?
+    sql: |
+      SELECT round(100.0 * avg(CASE WHEN s.state = c.state THEN 1 ELSE 0 END), 2)
+      FROM marts.fct_order_items AS i
+      JOIN marts.dim_sellers AS s ON i.seller_id = s.seller_id
+      JOIN marts.dim_customers AS c ON i.customer_id = c.customer_id
+
+  - id: h19
+    difficulty: hard
+    question: For each month of 2017, which product category had the highest item revenue (sum of item prices)? Show month number, category and item revenue.
+    sql: |
+      WITH monthly AS (
+          SELECT month(i.purchased_at) AS month, p.category, sum(i.price) AS item_revenue
+          FROM marts.fct_order_items AS i
+          JOIN marts.dim_products AS p ON i.product_id = p.product_id
+          WHERE year(i.purchased_at) = 2017
+          GROUP BY month, p.category
+      )
+      SELECT month, category, round(item_revenue, 2)
+      FROM monthly
+      QUALIFY row_number() OVER (PARTITION BY month ORDER BY item_revenue DESC, category) = 1
+
+  - id: h20
+    difficulty: hard
+    question: What percentage of orders with at least one item had a freight total greater than the items total?
+    sql: |
+      SELECT round(100.0 * avg(CASE WHEN freight_total > items_total THEN 1 ELSE 0 END), 2)
+      FROM marts.fct_orders
+      WHERE item_count > 0
+
+  - id: h21
+    difficulty: hard
+    question: What is the average order review score for orders with exactly one item compared with orders with more than one item? Show a single-item flag and average score.
+    sql: |
+      SELECT item_count = 1 AS is_single_item, round(avg(review_score), 2)
+      FROM marts.fct_orders
+      WHERE item_count > 0
+      GROUP BY is_single_item
+
+  - id: h22
+    difficulty: hard
+    question: Which week (starting Monday) had the most orders? Show the week start date and order count.
+    sql: |
+      SELECT date_trunc('week', purchased_at)::DATE AS week_start, count(*) AS orders
+      FROM marts.fct_orders
+      GROUP BY week_start
+      ORDER BY orders DESC
+      LIMIT 1
+
+  - id: h23
+    difficulty: hard
+    question: Among sellers with at least 100 distinct delivered orders, which 10 have the highest on-time delivery percentage? Show seller_id and percentage, highest first.
+    ordered: true
+    sql: |
+      WITH seller_orders AS (
+          SELECT DISTINCT seller_id, order_id FROM marts.fct_order_items
+      )
+      SELECT so.seller_id,
+             round(100.0 * avg(CASE WHEN o.is_delivered_on_time THEN 1 ELSE 0 END), 2) AS on_time_pct
+      FROM seller_orders AS so
+      JOIN marts.fct_orders AS o ON so.order_id = o.order_id
+      WHERE o.is_delivered_on_time IS NOT NULL
+      GROUP BY so.seller_id
+      HAVING count(*) >= 100
+      ORDER BY on_time_pct DESC, so.seller_id
+      LIMIT 10
+
+  - id: h24
+    difficulty: hard
+    question: For each month of 2018, what is the 3-month moving average of the number of orders (the month and the two before it, within 2018)? Show month number and moving average, in month order.
+    ordered: true
+    sql: |
+      SELECT month(purchased_at) AS month,
+             round(avg(count(*)) OVER (
+                 ORDER BY month(purchased_at) ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+             ), 2)
+      FROM marts.fct_orders
+      WHERE year(purchased_at) = 2018
+      GROUP BY month
+      ORDER BY month
+
+  - id: h25
+    difficulty: hard
+    question: What percentage of reviews were answered within 24 hours of the survey being sent?
+    sql: |
+      SELECT round(100.0 * avg(
+                 CASE WHEN date_diff('second', created_at, answered_at) <= 86400 THEN 1 ELSE 0 END
+             ), 2)
+      FROM marts.fct_reviews
+
+  - id: h26
+    difficulty: hard
+    question: What is the smallest number of top sellers (ranked by item revenue) that together account for at least 50% of total item revenue?
+    sql: |
+      WITH seller_revenue AS (
+          SELECT seller_id, sum(price) AS item_revenue
+          FROM marts.fct_order_items
+          GROUP BY seller_id
+      ),
+      cumulative AS (
+          SELECT sum(item_revenue) OVER (
+                     ORDER BY item_revenue DESC, seller_id
+                     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                 ) / sum(item_revenue) OVER () AS cumulative_share
+          FROM seller_revenue
+      )
+      SELECT count(*) + 1 FROM cumulative WHERE cumulative_share < 0.5
+
+  - id: h27
+    difficulty: hard
+    question: For orders delivered after the estimated delivery date, what was the average number of days late in each purchase year?
+    sql: |
+      SELECT year(purchased_at),
+             round(avg(date_diff('day', estimated_delivery_at::DATE,
+                                 delivered_to_customer_at::DATE)), 2)
+      FROM marts.fct_orders
+      WHERE is_delivered_on_time = false
+      GROUP BY 1
+
+  - id: h28
+    difficulty: hard
+    question: Among product categories with at least 100 distinct reviewed orders, which 5 have the lowest average order review score? Show category and average score, lowest first.
+    ordered: true
+    sql: |
+      WITH category_orders AS (
+          SELECT DISTINCT p.category, i.order_id
+          FROM marts.fct_order_items AS i
+          JOIN marts.dim_products AS p ON i.product_id = p.product_id
+      )
+      SELECT co.category, round(avg(o.review_score), 2) AS avg_score
+      FROM category_orders AS co
+      JOIN marts.fct_orders AS o ON co.order_id = o.order_id
+      WHERE o.review_score IS NOT NULL
+      GROUP BY co.category
+      HAVING count(*) >= 100
+      ORDER BY avg_score, co.category
+      LIMIT 5
+
+  - id: h29
+    difficulty: hard
+    question: Comparing January to August of each year, by what percentage did the number of delivered orders grow from 2017 to 2018?
+    sql: |
+      SELECT round(
+          100.0 * (count(*) FILTER (WHERE year(purchased_at) = 2018)
+                   - count(*) FILTER (WHERE year(purchased_at) = 2017))
+          / count(*) FILTER (WHERE year(purchased_at) = 2017),
+          2
+      )
+      FROM marts.fct_orders
+      WHERE order_status = 'delivered' AND month(purchased_at) BETWEEN 1 AND 8
+
+  - id: h30
+    difficulty: hard
+    question: What percentage of delivered revenue (order total) came from unique customers with more than one delivered order?
+    sql: |
+      WITH customer_revenue AS (
+          SELECT customer_unique_id, count(*) AS orders, sum(order_total) AS revenue
+          FROM marts.fct_orders
+          WHERE order_status = 'delivered'
+          GROUP BY customer_unique_id
+      )
+      SELECT round(100.0 * sum(revenue) FILTER (WHERE orders > 1) / sum(revenue), 2)
+      FROM customer_revenue
