@@ -1,0 +1,10 @@
+"""Project paths, overridable through environment variables."""
+
+import os
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RAW_DIR = Path(os.environ.get("OLIST_RAW_DIR", PROJECT_ROOT / "data" / "raw"))
+WAREHOUSE_PATH = Path(
+    os.environ.get("OLIST_WAREHOUSE_PATH", PROJECT_ROOT / "data" / "warehouse.duckdb")
+)
