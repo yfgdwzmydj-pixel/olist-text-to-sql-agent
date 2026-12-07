@@ -1,0 +1,212 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: >
+      One row per customer_id. Olist issues a new customer_id for every order, so the same
+      person can appear several times; use customer_unique_id to count real customers.
+    columns:
+      - name: customer_id
+        description: Per-order customer key. Joins to fct_orders.customer_id.
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        description: Identifies the actual person across orders. Use for counting customers and repeat buyers.
+        data_tests: [not_null]
+      - name: zip_code_prefix
+        description: First five digits of the customer's Brazilian postal code.
+      - name: city
+        description: Customer city in lowercase, without accents (e.g. sao paulo).
+      - name: state
+        description: Two-letter Brazilian state code (e.g. SP, RJ, MG).
+
+  - name: dim_products
+    description: One row per product sold on the marketplace.
+    columns:
+      - name: product_id
+        description: Product key. Joins to fct_order_items.product_id.
+        data_tests: [unique, not_null]
+      - name: category
+        description: Product category in English (e.g. health_beauty, bed_bath_table); 'unknown' when missing.
+        data_tests: [not_null]
+      - name: category_portuguese
+        description: Original Portuguese category name from Olist.
+      - name: photos_count
+        description: Number of product photos in the listing.
+      - name: weight_g
+        description: Product weight in grams.
+      - name: length_cm
+        description: Package length in centimetres.
+      - name: height_cm
+        description: Package height in centimetres.
+      - name: width_cm
+        description: Package width in centimetres.
+
+  - name: dim_sellers
+    description: One row per seller (merchant) on the marketplace.
+    columns:
+      - name: seller_id
+        description: Seller key. Joins to fct_order_items.seller_id.
+        data_tests: [unique, not_null]
+      - name: zip_code_prefix
+        description: First five digits of the seller's postal code.
+      - name: city
+        description: Seller city in lowercase, without accents (e.g. sao paulo).
+      - name: state
+        description: Two-letter Brazilian state code of the seller.
+
+  - name: fct_orders
+    description: >
+      One row per order with totals, delivery performance and review score. Data covers
+      purchases from September 2016 to October 2018; amounts are in Brazilian reais (BRL).
+      For revenue, usually filter order_status = 'delivered'.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Per-order customer key. Joins to dim_customers.customer_id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: customer_unique_id
+        description: The actual person who placed the order. Use for customer counts and repeat purchases.
+      - name: order_status
+        description: Order lifecycle status. Most orders are 'delivered'.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [created, approved, invoiced, processing, shipped, delivered, canceled, unavailable]
+      - name: purchased_at
+        description: Timestamp the customer placed the order. Use for date and month filters.
+        data_tests: [not_null]
+      - name: approved_at
+        description: Timestamp the payment was approved.
+      - name: delivered_to_carrier_at
+        description: Timestamp the seller handed the order to the logistics carrier.
+      - name: delivered_to_customer_at
+        description: Timestamp the order reached the customer; NULL if not delivered.
+      - name: estimated_delivery_at
+        description: Delivery date promised to the customer at purchase time.
+      - name: item_count
+        description: Number of items in the order.
+      - name: items_total
+        description: Sum of item prices in BRL, excluding freight.
+      - name: freight_total
+        description: Sum of freight (shipping) charges in BRL.
+      - name: order_total
+        description: items_total + freight_total in BRL. Main revenue measure per order.
+      - name: payment_total
+        description: Total amount paid across all payment methods in BRL.
+      - name: delivery_days
+        description: Days from purchase to delivery to the customer; NULL if not delivered.
+      - name: is_delivered_on_time
+        description: True if delivered on or before the estimated delivery date; NULL if not delivered.
+      - name: review_score
+        description: Average customer review score for the order, 1 (worst) to 5 (best).
+
+  - name: fct_order_items
+    description: >
+      One row per item within an order. Use this table for product, category and seller
+      level sales. Amounts in BRL.
+    columns:
+      - name: order_item_key
+        description: Unique key, order_id + item sequence number.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Joins to fct_orders.order_id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: order_item_id
+        description: Sequence number of the item within the order (1, 2, 3...).
+      - name: product_id
+        description: Joins to dim_products.product_id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: seller_id
+        description: Joins to dim_sellers.seller_id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+      - name: customer_id
+        description: Per-order customer key, copied from the order.
+      - name: order_status
+        description: Status of the parent order.
+      - name: purchased_at
+        description: Purchase timestamp of the parent order.
+      - name: price
+        description: Item price in BRL, excluding freight.
+      - name: freight_value
+        description: Freight charge for this item in BRL.
+
+  - name: fct_payments
+    description: One row per payment of an order; an order can be split across several payments.
+    columns:
+      - name: payment_key
+        description: Unique key, order_id + payment sequence number.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Joins to fct_orders.order_id.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: payment_sequential
+        description: Sequence number of the payment within the order.
+      - name: payment_type
+        description: Payment method.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [credit_card, boleto, voucher, debit_card, not_defined]
+      - name: payment_installments
+        description: Number of instalments the customer chose (credit card).
+      - name: payment_value
+        description: Amount paid in BRL.
+
+  - name: fct_reviews
+    description: >
+      One row per customer review of an order. review_id alone is not unique in the source
+      data, so review_key combines review_id and order_id.
+    columns:
+      - name: review_key
+        description: Unique key, review_id + order_id.
+        data_tests: [unique, not_null]
+      - name: review_id
+        description: Review identifier from Olist (can repeat across orders).
+      - name: order_id
+        description: Joins to fct_orders.order_id.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: review_score
+        description: Score from 1 (worst) to 5 (best).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: comment_title
+        description: Optional review title, in Portuguese.
+      - name: comment_message
+        description: Optional review text, in Portuguese.
+      - name: created_at
+        description: When the satisfaction survey was sent to the customer.
+      - name: answered_at
+        description: When the customer answered the survey.

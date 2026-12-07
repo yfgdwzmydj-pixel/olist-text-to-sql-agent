@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Customers with renamed columns and lowercase city and uppercase state.
+  - name: stg_orders
+    description: Orders with timestamp columns renamed to *_at.
+  - name: stg_order_items
+    description: Order items with money cast to DECIMAL(12,2).
+  - name: stg_order_payments
+    description: Payments with money cast to DECIMAL(12,2).
+  - name: stg_order_reviews
+    description: Reviews with a review_key surrogate key (review_id is not unique in the source).
+  - name: stg_products
+    description: Products with category names translated to English.
+  - name: stg_sellers
+    description: Sellers with lowercase city and uppercase state.

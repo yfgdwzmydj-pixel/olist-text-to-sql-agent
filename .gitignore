@@ -9,3 +9,7 @@ data/raw/*
 !data/raw/.gitkeep
 *.duckdb
 *.duckdb.wal
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml

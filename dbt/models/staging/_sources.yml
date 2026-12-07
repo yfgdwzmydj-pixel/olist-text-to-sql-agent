@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Olist CSV files loaded unchanged by `python -m olist_agent.load_raw`.
+    tables:
+      - name: customers
+      - name: orders
+      - name: order_items
+      - name: order_payments
+      - name: order_reviews
+      - name: products
+      - name: sellers
+      - name: product_category_name_translation
