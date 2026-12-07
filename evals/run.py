@@ -14,7 +14,12 @@ from pathlib import Path
 import duckdb
 from dotenv import load_dotenv
 
-from olist_agent.agent.factory import as_eval_agent, build_baseline_agent, model_name
+from olist_agent.agent.factory import (
+    as_eval_agent,
+    build_baseline_agent,
+    build_retrieval_agent,
+    model_name,
+)
 from olist_agent.config import PROJECT_ROOT, WAREHOUSE_PATH
 from olist_agent.evaluation import (
     EvalQuestion,
@@ -30,12 +35,13 @@ EVALS_DIR = Path(__file__).parent
 QUESTIONS_PATH = EVALS_DIR / "questions.yaml"
 RESULTS_DIR = EVALS_DIR / "results"
 
-# USD per 1M tokens for gpt-4.1-mini, standard tier.
+# USD per 1M tokens, standard tier: gpt-4.1-mini and text-embedding-3-small.
 # Source: https://developers.openai.com/api/docs/pricing (checked 2026-12-07).
 DEFAULT_INPUT_PRICE = 0.40
 DEFAULT_OUTPUT_PRICE = 1.60
+DEFAULT_EMBEDDING_PRICE = 0.02
 
-AGENTS = {"baseline": build_baseline_agent}
+AGENTS = {"baseline": build_baseline_agent, "retrieval": build_retrieval_agent}
 
 
 def main() -> int:
@@ -48,6 +54,7 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="only run the first N questions")
     parser.add_argument("--input-price", type=float, default=DEFAULT_INPUT_PRICE)
     parser.add_argument("--output-price", type=float, default=DEFAULT_OUTPUT_PRICE)
+    parser.add_argument("--embedding-price", type=float, default=DEFAULT_EMBEDDING_PRICE)
     args = parser.parse_args()
 
     questions = load_questions(QUESTIONS_PATH)[: args.limit]
@@ -60,7 +67,7 @@ def main() -> int:
         results = evaluate(agent, questions, connection)
 
     summary = summarize(results)
-    cost = cost_usd(summary, args.input_price, args.output_price)
+    cost = cost_usd(summary, args.input_price, args.output_price, args.embedding_price)
     started = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     output = RESULTS_DIR / f"{args.agent}_{started}.json"
     save_results(
@@ -77,6 +84,7 @@ def main() -> int:
     print(f"  invalid SQL rate   : {summary.invalid_sql_rate:.1%}")
     print(f"  latency p50 / p95  : {summary.latency_p50_s:.2f}s / {summary.latency_p95_s:.2f}s")
     print(f"  tokens in / out    : {summary.input_tokens:,} / {summary.output_tokens:,}")
+    print(f"  embedding tokens   : {summary.embedding_tokens:,}")
     print(f"  cost               : ${cost:.4f}")
     print(f"  saved to           : {output.relative_to(PROJECT_ROOT)}")
     return 0

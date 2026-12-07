@@ -6,7 +6,8 @@ import pytest
 from olist_agent.agent.graph import ask, build_graph
 from olist_agent.agent.llm import LLMResponse
 from olist_agent.agent.nodes.generate_sql import extract_sql
-from olist_agent.agent.schema import load_tables
+from olist_agent.agent.nodes.schema import make_full_schema
+from olist_agent.agent.schema import Column, Table, load_tables
 
 
 class FakeLLM:
@@ -19,6 +20,9 @@ class FakeLLM:
     def complete(self, system: str, user: str) -> LLMResponse:
         self.prompts.append((system, user))
         return LLMResponse(self.replies.pop(0), input_tokens=100, output_tokens=10)
+
+
+ORDERS = Table("orders", "One row per order.", (Column("total", "DOUBLE", "Order total."),))
 
 
 @pytest.fixture
@@ -48,7 +52,7 @@ def test_graph_generates_executes_and_answers(connection: duckdb.DuckDBPyConnect
     llm = FakeLLM(
         "```sql\nSELECT sum(total) AS revenue FROM marts.orders\n```", "Revenue is 30.5 BRL."
     )
-    graph = build_graph(llm, connection, schema_prompt="Table marts.orders")
+    graph = build_graph(llm, connection, make_full_schema([ORDERS]))
 
     state = ask(graph, "What is total revenue?")
 
@@ -63,7 +67,7 @@ def test_graph_reports_sql_errors_without_calling_llm_again(
     connection: duckdb.DuckDBPyConnection,
 ) -> None:
     llm = FakeLLM("SELECT missing FROM marts.orders")
-    graph = build_graph(llm, connection, schema_prompt="")
+    graph = build_graph(llm, connection, make_full_schema([ORDERS]))
 
     state = ask(graph, "q")
 

@@ -26,10 +26,9 @@ def extract_sql(text: str) -> str | None:
     return sql or None
 
 
-def make_generate_sql(llm: LLM, schema_prompt: str) -> Node:
-    system = SYSTEM_PROMPT.format(schema=schema_prompt)
-
+def make_generate_sql(llm: LLM) -> Node:
     def generate_sql(state: AgentState) -> dict[str, Any]:
+        system = SYSTEM_PROMPT.format(schema=state["schema_prompt"])
         response = llm.complete(system, state["question"])
         return {
             "sql": extract_sql(response.text),

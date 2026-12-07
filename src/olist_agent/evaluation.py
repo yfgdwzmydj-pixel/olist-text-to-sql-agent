@@ -42,6 +42,7 @@ class AgentAnswer:
     sql: str | None
     input_tokens: int = 0
     output_tokens: int = 0
+    embedding_tokens: int = 0
 
 
 class Agent(Protocol):
@@ -57,6 +58,7 @@ class QuestionResult:
     latency_s: float
     input_tokens: int
     output_tokens: int
+    embedding_tokens: int
     sql: str | None
     error: str | None = None
 
@@ -70,6 +72,7 @@ class EvalSummary:
     latency_p95_s: float
     input_tokens: int
     output_tokens: int
+    embedding_tokens: int
     accuracy_by_difficulty: dict[str, float]
 
 
@@ -151,6 +154,7 @@ def evaluate(
                 latency_s=latency,
                 input_tokens=answer.input_tokens,
                 output_tokens=answer.output_tokens,
+                embedding_tokens=answer.embedding_tokens,
                 sql=answer.sql,
                 error=error,
             )
@@ -175,13 +179,20 @@ def summarize(results: Sequence[QuestionResult]) -> EvalSummary:
         latency_p95_s=_percentile(latencies, 95),
         input_tokens=sum(r.input_tokens for r in results),
         output_tokens=sum(r.output_tokens for r in results),
+        embedding_tokens=sum(r.embedding_tokens for r in results),
         accuracy_by_difficulty=by_difficulty,
     )
 
 
-def cost_usd(summary: EvalSummary, input_price: float, output_price: float) -> float:
-    """Cost of a run given prices in USD per 1M input/output tokens."""
-    return (summary.input_tokens * input_price + summary.output_tokens * output_price) / 1_000_000
+def cost_usd(
+    summary: EvalSummary, input_price: float, output_price: float, embedding_price: float = 0.0
+) -> float:
+    """Cost of a run given prices in USD per 1M input, output and embedding tokens."""
+    return (
+        summary.input_tokens * input_price
+        + summary.output_tokens * output_price
+        + summary.embedding_tokens * embedding_price
+    ) / 1_000_000
 
 
 def save_results(
