@@ -58,7 +58,8 @@ models:
     description: >
       One row per order with totals, delivery performance and review score. Data covers
       purchases from September 2016 to October 2018; amounts are in Brazilian reais (BRL).
-      For revenue, usually filter order_status = 'delivered'.
+      Includes canceled and in-progress orders; filter on order_status only when the
+      question names a status (e.g. "delivered orders").
     columns:
       - name: order_id
         description: Order key.
@@ -74,7 +75,9 @@ models:
       - name: customer_unique_id
         description: The actual person who placed the order. Use for customer counts and repeat purchases.
       - name: order_status
-        description: Order lifecycle status. Most orders are 'delivered'.
+        description: >
+          Order lifecycle status (97% are 'delivered'). Filter on it only when the question
+          names a status.
         data_tests:
           - accepted_values:
               arguments:

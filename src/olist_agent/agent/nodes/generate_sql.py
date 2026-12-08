@@ -13,6 +13,7 @@ Answer the user's question with a single read-only SELECT query over these table
 Rules:
 - Always qualify tables with the marts schema, e.g. marts.fct_orders.
 - Use customer_unique_id when counting customers.
+- Filter on order_status only when the question names a status (e.g. delivered, canceled).
 - Round decimal results to 2 places.
 - Return only the SQL inside a ```sql code block, with no explanation."""
 
