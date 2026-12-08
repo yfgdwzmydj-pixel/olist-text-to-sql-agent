@@ -1,0 +1,19 @@
+# Questions a careful analyst would NOT answer without asking a follow-up first.
+# Used to measure whether the clarification step catches them; the 105 questions in
+# questions.yaml are written to be unambiguous and measure false alarms.
+questions:
+  - What was our revenue last year?
+  - Who are our best customers?
+  - Which sellers are performing worst?
+  - What are the top products?
+  - How fast is delivery?
+  - Show me sales by month.
+  - Which categories are growing?
+  - Are customers happy?
+  - What's the average order value?
+  - Which states are most profitable?
+  - How did we do in the holiday season?
+  - Which payment method is most popular?
+  - What is the return rate?
+  - Which region has the most sales?
+  - How many orders were late recently?

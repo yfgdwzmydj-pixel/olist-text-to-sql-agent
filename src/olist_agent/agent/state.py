@@ -8,6 +8,8 @@ class AgentState(TypedDict, total=False):
     question: str
     tables: list[str]  # tables given to the LLM
     schema_prompt: str
+    clarifying_question: str | None  # set when the question is ambiguous
+    clarification: str | None  # the user's reply
     sql: str | None
     attempts: int  # SQL generation attempts so far
     columns: list[str]

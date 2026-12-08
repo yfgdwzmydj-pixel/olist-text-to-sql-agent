@@ -3,8 +3,9 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from olist_agent.agent.graph import ask, build_graph
+from olist_agent.agent.graph import ask, build_graph, pending_clarification, resume
 from olist_agent.agent.llm import LLMResponse
+from olist_agent.agent.nodes.clarify import parse_decision
 from olist_agent.agent.nodes.generate_sql import extract_sql
 from olist_agent.agent.nodes.schema import make_full_schema
 from olist_agent.agent.schema import Column, Table, load_tables
@@ -143,3 +144,48 @@ def test_gives_up_after_max_retries(connection: duckdb.DuckDBPyConnection) -> No
     assert state["attempts"] == 2
     assert state["answer"].startswith("Sorry, I couldn't answer that")
     assert len(llm.prompts) == 2  # no answer-LLM call when giving up
+
+
+def test_parse_decision() -> None:
+    assert (
+        parse_decision('{"ambiguous": true, "clarifying_question": "Which year?"}') == "Which year?"
+    )
+    assert parse_decision('```json\n{"ambiguous": false, "clarifying_question": ""}\n```') is None
+    assert parse_decision("not json") is None  # a broken check never blocks the user
+
+
+def test_ambiguous_question_pauses_then_resumes_with_reply(
+    connection: duckdb.DuckDBPyConnection,
+) -> None:
+    llm = FakeLLM(
+        '{"ambiguous": true, "clarifying_question": "Delivered orders only, or all orders?"}',
+        "SELECT sum(total) FROM marts.orders",
+        "Revenue across all orders is 30.5 BRL.",
+    )
+    graph = build_graph(llm, connection, make_full_schema([ORDERS]), clarify=True)
+
+    paused = ask(graph, "What is revenue?", thread_id="t1")
+    assert pending_clarification(paused) == "Delivered orders only, or all orders?"
+    assert len(llm.prompts) == 1  # nothing ran past the pause
+
+    finished = resume(graph, "All orders", thread_id="t1")
+
+    assert pending_clarification(finished) is None
+    assert finished["rows"] == [(30.5,)]
+    sql_prompt = llm.prompts[1][1]
+    assert "User's answer: All orders" in sql_prompt
+    assert len(llm.prompts) == 3  # the ambiguity check was not repeated on resume
+
+
+def test_clear_question_runs_without_pausing(connection: duckdb.DuckDBPyConnection) -> None:
+    llm = FakeLLM(
+        '{"ambiguous": false, "clarifying_question": ""}',
+        "SELECT count(*) FROM marts.orders",
+        "There are 2 orders.",
+    )
+    graph = build_graph(llm, connection, make_full_schema([ORDERS]), clarify=True)
+
+    state = ask(graph, "How many orders are there?", thread_id="t2")
+
+    assert pending_clarification(state) is None
+    assert state["answer"] == "There are 2 orders."

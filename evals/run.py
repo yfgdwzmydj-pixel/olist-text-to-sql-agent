@@ -4,18 +4,23 @@ Usage:
     python evals/run.py --check-gold            # verify every gold query runs and returns data
     python evals/run.py --agent baseline        # score the baseline agent on all questions
     python evals/run.py --agent baseline --limit 5
+    python evals/run.py --router                # score the clarification step
 """
 
 import argparse
+import json
 import sys
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
+import yaml
 from dotenv import load_dotenv
 
 from olist_agent.agent.factory import (
     as_eval_agent,
+    build_ambiguity_check,
     build_baseline_agent,
     build_retrieval_agent,
     build_validated_agent,
@@ -27,6 +32,7 @@ from olist_agent.evaluation import (
     check_gold,
     cost_usd,
     evaluate,
+    evaluate_router,
     load_questions,
     save_results,
     summarize,
@@ -34,6 +40,7 @@ from olist_agent.evaluation import (
 
 EVALS_DIR = Path(__file__).parent
 QUESTIONS_PATH = EVALS_DIR / "questions.yaml"
+AMBIGUOUS_PATH = EVALS_DIR / "ambiguous.yaml"
 RESULTS_DIR = EVALS_DIR / "results"
 
 # USD per 1M tokens, standard tier: gpt-4.1-mini and text-embedding-3-small.
@@ -56,6 +63,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check-gold", action="store_true", help="validate the gold SQL")
     mode.add_argument("--agent", choices=sorted(AGENTS), help="agent variant to evaluate")
+    mode.add_argument("--router", action="store_true", help="evaluate the clarification step")
     parser.add_argument("--limit", type=int, help="only run the first N questions")
     parser.add_argument("--input-price", type=float, default=DEFAULT_INPUT_PRICE)
     parser.add_argument("--output-price", type=float, default=DEFAULT_OUTPUT_PRICE)
@@ -68,6 +76,8 @@ def main() -> int:
             return _check_gold(questions, connection)
 
         load_dotenv(PROJECT_ROOT / ".env")
+        if args.router:
+            return _evaluate_router(questions, connection, args.input_price, args.output_price)
         agent = as_eval_agent(AGENTS[args.agent](connection))
         results = evaluate(agent, questions, connection)
 
@@ -94,6 +104,33 @@ def main() -> int:
     print(f"  embedding tokens   : {summary.embedding_tokens:,}")
     print(f"  cost               : ${cost:.4f}")
     print(f"  saved to           : {output.relative_to(PROJECT_ROOT)}")
+    return 0
+
+
+def _evaluate_router(
+    questions: list[EvalQuestion],
+    connection: duckdb.DuckDBPyConnection,
+    input_price: float,
+    output_price: float,
+) -> int:
+    ambiguous = yaml.safe_load(AMBIGUOUS_PATH.read_text())["questions"]
+    summary = evaluate_router(
+        build_ambiguity_check(connection), ambiguous, [q.question for q in questions]
+    )
+    started = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    output = RESULTS_DIR / f"router_{started}.json"
+    output.write_text(json.dumps({"model": model_name(), **asdict(summary)}, indent=2))
+    cost = (summary.input_tokens * input_price + summary.output_tokens * output_price) / 1e6
+
+    print(f"Clarification step ({model_name()})")
+    print(f"  ambiguous questions caught : {summary.detection_rate:.1%} of {len(ambiguous)}")
+    print(f"  clear questions flagged    : {summary.false_alarm_rate:.1%} of {len(questions)}")
+    for question in summary.missed:
+        print(f"    missed      : {question}")
+    for question in summary.false_alarms:
+        print(f"    false alarm : {question}")
+    print(f"  cost                       : ${cost:.4f}")
+    print(f"  saved to                   : {output.relative_to(PROJECT_ROOT)}")
     return 0
 
 

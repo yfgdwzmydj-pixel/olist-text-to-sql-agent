@@ -36,14 +36,23 @@ def extract_sql(text: str) -> str | None:
     return sql or None
 
 
+def question_with_clarification(state: AgentState) -> str:
+    """The user's question, plus the clarification exchange if there was one."""
+    if not state.get("clarification"):
+        return state["question"]
+    return (
+        f"{state['question']}\n\n"
+        f"Clarifying question: {state.get('clarifying_question')}\n"
+        f"User's answer: {state['clarification']}"
+    )
+
+
 def make_generate_sql(llm: LLM) -> Node:
     def generate_sql(state: AgentState) -> dict[str, Any]:
         system = SYSTEM_PROMPT.format(schema=state["schema_prompt"])
-        user = state["question"]
+        user = question_with_clarification(state)
         if state.get("error"):
-            user = RETRY_PROMPT.format(
-                question=state["question"], sql=state.get("sql"), error=state["error"]
-            )
+            user = RETRY_PROMPT.format(question=user, sql=state.get("sql"), error=state["error"])
         response = llm.complete(system, user)
         return {
             "sql": extract_sql(response.text),

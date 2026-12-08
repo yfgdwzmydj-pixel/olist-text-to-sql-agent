@@ -10,6 +10,7 @@ from olist_agent.evaluation import (
     EvalQuestion,
     check_gold,
     evaluate,
+    evaluate_router,
     load_questions,
     results_match,
     summarize,
@@ -120,3 +121,20 @@ def test_load_questions_rejects_duplicate_ids(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="Duplicate"):
         load_questions(path)
+
+
+def test_evaluate_router_counts_misses_and_false_alarms() -> None:
+    def check(question: str) -> tuple[str | None, int, int]:
+        return ("Which one?" if "best" in question else None), 5, 1
+
+    summary = evaluate_router(
+        check,
+        ambiguous=["best sellers?", "top products?"],
+        clear=["How many orders?", "best-rated category by average score?"],
+    )
+
+    assert summary.detection_rate == 0.5
+    assert summary.missed == ["top products?"]
+    assert summary.false_alarm_rate == 0.5
+    assert summary.false_alarms == ["best-rated category by average score?"]
+    assert summary.input_tokens == 20

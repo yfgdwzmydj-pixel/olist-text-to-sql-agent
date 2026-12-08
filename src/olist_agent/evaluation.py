@@ -78,6 +78,24 @@ class EvalSummary:
     accuracy_by_difficulty: dict[str, float]
 
 
+@dataclass(frozen=True)
+class RouterSummary:
+    """How well the clarification step separates ambiguous from clear questions."""
+
+    detection_rate: float  # share of ambiguous questions it asked about
+    false_alarm_rate: float  # share of clear questions it wrongly asked about
+    missed: list[str]
+    false_alarms: list[str]
+    input_tokens: int
+    output_tokens: int
+
+
+class AmbiguityCheck(Protocol):
+    def __call__(self, question: str) -> tuple[str | None, int, int]:
+        """Return (clarifying question or None, input tokens, output tokens)."""
+        ...
+
+
 def load_questions(path: Path) -> list[EvalQuestion]:
     """Load and validate the eval set from YAML."""
     data = yaml.safe_load(path.read_text())
@@ -163,6 +181,31 @@ def evaluate(
             )
         )
     return results
+
+
+def evaluate_router(
+    check: AmbiguityCheck, ambiguous: Sequence[str], clear: Sequence[str]
+) -> RouterSummary:
+    """Run the ambiguity check on known-ambiguous and known-clear questions."""
+    missed, false_alarms = [], []
+    input_tokens = output_tokens = 0
+    for question, expected in [(q, True) for q in ambiguous] + [(q, False) for q in clear]:
+        clarifying, tokens_in, tokens_out = check(question)
+        input_tokens += tokens_in
+        output_tokens += tokens_out
+        flagged = clarifying is not None
+        if expected and not flagged:
+            missed.append(question)
+        elif flagged and not expected:
+            false_alarms.append(question)
+    return RouterSummary(
+        detection_rate=1 - len(missed) / len(ambiguous) if ambiguous else 0.0,
+        false_alarm_rate=len(false_alarms) / len(clear) if clear else 0.0,
+        missed=missed,
+        false_alarms=false_alarms,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+    )
 
 
 def summarize(results: Sequence[QuestionResult]) -> EvalSummary:
