@@ -110,6 +110,14 @@ def load_questions(path: Path) -> list[EvalQuestion]:
     return questions
 
 
+def evenly_spaced(questions: Sequence[EvalQuestion], count: int) -> list[EvalQuestion]:
+    """Pick ``count`` questions spread across the set, so every difficulty is represented."""
+    if count >= len(questions):
+        return list(questions)
+    step = len(questions) / count
+    return [questions[int(i * step)] for i in range(count)]
+
+
 def execute(connection: duckdb.DuckDBPyConnection, sql: str) -> list[Row]:
     return [tuple(row) for row in connection.execute(sql).fetchall()]
 

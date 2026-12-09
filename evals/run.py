@@ -4,6 +4,7 @@ Usage:
     python evals/run.py --check-gold            # verify every gold query runs and returns data
     python evals/run.py --agent baseline        # score the baseline agent on all questions
     python evals/run.py --agent baseline --limit 5
+    python evals/run.py --agent validated --sample 15 --min-accuracy 0.6   # CI smoke test
     python evals/run.py --router                # score the clarification step
 """
 
@@ -33,6 +34,7 @@ from olist_agent.evaluation import (
     cost_usd,
     evaluate,
     evaluate_router,
+    evenly_spaced,
     load_questions,
     save_results,
     summarize,
@@ -64,13 +66,23 @@ def main() -> int:
     mode.add_argument("--check-gold", action="store_true", help="validate the gold SQL")
     mode.add_argument("--agent", choices=sorted(AGENTS), help="agent variant to evaluate")
     mode.add_argument("--router", action="store_true", help="evaluate the clarification step")
-    parser.add_argument("--limit", type=int, help="only run the first N questions")
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument("--limit", type=int, help="only run the first N questions")
+    subset.add_argument("--sample", type=int, help="run N evenly spaced questions")
+    parser.add_argument(
+        "--output-dir", type=Path, default=RESULTS_DIR, help="where to save results"
+    )
+    parser.add_argument(
+        "--min-accuracy", type=float, help="exit with an error if accuracy is below this (0-1)"
+    )
     parser.add_argument("--input-price", type=float, default=DEFAULT_INPUT_PRICE)
     parser.add_argument("--output-price", type=float, default=DEFAULT_OUTPUT_PRICE)
     parser.add_argument("--embedding-price", type=float, default=DEFAULT_EMBEDDING_PRICE)
     args = parser.parse_args()
 
     questions = load_questions(QUESTIONS_PATH)[: args.limit]
+    if args.sample:
+        questions = evenly_spaced(questions, args.sample)
     with duckdb.connect(str(WAREHOUSE_PATH), read_only=True) as connection:
         if args.check_gold:
             return _check_gold(questions, connection)
@@ -84,7 +96,7 @@ def main() -> int:
     summary = summarize(results)
     cost = cost_usd(summary, args.input_price, args.output_price, args.embedding_price)
     started = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    output = RESULTS_DIR / f"{args.agent}_{started}.json"
+    output = args.output_dir.resolve() / f"{args.agent}_{started}.json"
     save_results(
         output,
         summary,
@@ -103,7 +115,10 @@ def main() -> int:
     print(f"  tokens in / out    : {summary.input_tokens:,} / {summary.output_tokens:,}")
     print(f"  embedding tokens   : {summary.embedding_tokens:,}")
     print(f"  cost               : ${cost:.4f}")
-    print(f"  saved to           : {output.relative_to(PROJECT_ROOT)}")
+    print(f"  saved to           : {output}")
+    if args.min_accuracy is not None and summary.accuracy < args.min_accuracy:
+        print(f"FAIL: accuracy {summary.accuracy:.1%} is below {args.min_accuracy:.0%}")
+        return 1
     return 0
 
 

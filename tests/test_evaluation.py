@@ -11,6 +11,7 @@ from olist_agent.evaluation import (
     check_gold,
     evaluate,
     evaluate_router,
+    evenly_spaced,
     load_questions,
     results_match,
     summarize,
@@ -138,3 +139,12 @@ def test_evaluate_router_counts_misses_and_false_alarms() -> None:
     assert summary.false_alarm_rate == 0.5
     assert summary.false_alarms == ["best-rated category by average score?"]
     assert summary.input_tokens == 20
+
+
+def test_evenly_spaced_sample_covers_all_difficulties() -> None:
+    questions = load_questions(EVAL_SET)
+    sample = evenly_spaced(questions, 15)
+    assert len(sample) == 15
+    assert len({q.id for q in sample}) == 15
+    assert {q.difficulty for q in sample} == {"easy", "medium", "hard"}
+    assert evenly_spaced(questions[:3], 10) == questions[:3]
