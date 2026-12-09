@@ -14,3 +14,21 @@ services:
       timeout: 5s
       retries: 5
       start_period: 120s
+
+  ui:
+    build: .
+    entrypoint:
+      - streamlit
+      - run
+      - src/olist_agent/ui.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+    environment:
+      OLIST_API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy

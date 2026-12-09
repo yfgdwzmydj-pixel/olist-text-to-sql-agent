@@ -1,0 +1,109 @@
+"""Streamlit chat UI for the agent.
+
+Run with: ``streamlit run src/olist_agent/ui.py`` (the API must be running).
+"""
+
+import os
+
+import httpx
+import pandas as pd
+import streamlit as st
+
+from olist_agent.charts import choose_chart
+from olist_agent.client import AgentClient, AgentReply
+
+API_URL = os.environ.get("OLIST_API_URL", "http://localhost:8000")
+EXAMPLES = (
+    "What are the top 5 product categories by item revenue?",
+    "How many orders were placed in each month of 2017?",
+    "Which customer states have the slowest average delivery?",
+    "Who are our best customers?",
+)
+
+
+@st.cache_resource
+def get_client() -> AgentClient:
+    return AgentClient(API_URL)
+
+
+def render_reply(reply: AgentReply) -> None:
+    if reply["status"] == "needs_clarification":
+        st.markdown(f"🤔 {_escape(reply['clarifying_question'] or '')}")
+        return
+
+    st.markdown(_escape(reply["answer"] or ""))
+    if reply["error"]:
+        st.warning("The agent could not run a valid query for this question.")
+    if reply["rows"]:
+        frame = pd.DataFrame(reply["rows"], columns=reply["columns"])
+        chart = choose_chart(reply["columns"], reply["rows"])
+        if chart and chart.kind == "line":
+            st.line_chart(frame, x=chart.x, y=chart.y)
+        elif chart:
+            st.bar_chart(frame, x=chart.x, y=chart.y, sort=False)
+        st.dataframe(frame, hide_index=True)
+    if reply["sql"]:
+        with st.expander("SQL"):
+            st.code(reply["sql"], language="sql")
+
+
+def handle(prompt: str) -> None:
+    pending = st.session_state.pending_thread_id
+    st.session_state.messages.append({"role": "user", "text": prompt})
+    try:
+        client = get_client()
+        reply = client.resume(pending, prompt) if pending else client.ask(prompt)
+    except httpx.HTTPError as error:
+        st.session_state.messages.append({"role": "error", "text": str(error)})
+        return
+    st.session_state.pending_thread_id = (
+        reply["thread_id"] if reply["status"] == "needs_clarification" else None
+    )
+    st.session_state.messages.append({"role": "assistant", "reply": reply})
+
+
+def _escape(text: str) -> str:
+    # Streamlit renders $...$ as LaTeX, which garbles amounts like "R$ 120".
+    return text.replace("$", "\\$")
+
+
+def main() -> None:
+    st.set_page_config(page_title="Olist Text-to-SQL Agent", page_icon="🛒", layout="wide")
+    st.title("🛒 Ask the Olist marketplace data")
+    st.caption(
+        "Plain-English questions about ~100k Brazilian e-commerce orders (2016–2018). "
+        "The agent writes SQL, checks it, runs it, and explains the result."
+    )
+    st.session_state.setdefault("messages", [])
+    st.session_state.setdefault("pending_thread_id", None)
+
+    with st.sidebar:
+        st.subheader("Try an example")
+        for example in EXAMPLES:
+            if st.button(example, use_container_width=True):
+                handle(example)
+        if st.button("New conversation", type="secondary"):
+            st.session_state.messages = []
+            st.session_state.pending_thread_id = None
+
+    for message in st.session_state.messages:
+        if message["role"] == "user":
+            with st.chat_message("user"):
+                st.markdown(_escape(message["text"]))
+        elif message["role"] == "error":
+            st.error(f"Could not reach the agent API at {API_URL}: {message['text']}")
+        else:
+            with st.chat_message("assistant"):
+                render_reply(message["reply"])
+
+    placeholder = (
+        "Answer the question above…"
+        if st.session_state.pending_thread_id
+        else "Ask a question about orders, products, sellers, payments or reviews"
+    )
+    if prompt := st.chat_input(placeholder):
+        handle(prompt)
+        st.rerun()
+
+
+main()
