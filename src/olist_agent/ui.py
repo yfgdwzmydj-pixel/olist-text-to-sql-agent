@@ -1,8 +1,10 @@
 """Streamlit chat UI for the agent.
 
 Run with: ``streamlit run src/olist_agent/ui.py`` (the API must be running).
+Set ``APP_PASSWORD`` to require a password, e.g. on a public deployment.
 """
 
+import hmac
 import os
 
 import httpx
@@ -62,6 +64,21 @@ def handle(prompt: str) -> None:
     st.session_state.messages.append({"role": "assistant", "reply": reply})
 
 
+def is_unlocked() -> bool:
+    """Show a password screen when APP_PASSWORD is set; True once the right one is entered."""
+    expected = os.environ.get("APP_PASSWORD")
+    if not expected or st.session_state.get("unlocked"):
+        return True
+    st.title("🔒 Olist Text-to-SQL Agent")
+    entered = st.text_input("Password", type="password")
+    if entered and hmac.compare_digest(entered.encode(), expected.encode()):
+        st.session_state.unlocked = True
+        st.rerun()
+    elif entered:
+        st.error("Wrong password.")
+    return False
+
+
 def _escape(text: str) -> str:
     # Streamlit renders $...$ as LaTeX, which garbles amounts like "R$ 120".
     return text.replace("$", "\\$")
@@ -69,6 +86,8 @@ def _escape(text: str) -> str:
 
 def main() -> None:
     st.set_page_config(page_title="Olist Text-to-SQL Agent", page_icon="🛒", layout="wide")
+    if not is_unlocked():
+        return
     st.title("🛒 Ask the Olist marketplace data")
     st.caption(
         "Plain-English questions about ~100k Brazilian e-commerce orders (2016–2018). "

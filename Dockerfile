@@ -12,6 +12,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --no-cache-dir .
+# Keep the source tree too: Streamlit runs ui.py by path.
 
 COPY dbt ./dbt
 COPY docker/entrypoint.sh ./docker/entrypoint.sh
@@ -19,5 +20,6 @@ COPY docker/entrypoint.sh ./docker/entrypoint.sh
 RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
 
-EXPOSE 8000
+EXPOSE 8000 7860
 ENTRYPOINT ["sh", "docker/entrypoint.sh"]
+CMD ["api"]

@@ -108,12 +108,7 @@ Requires Docker and an OpenAI API key.
 git clone https://github.com/yfgdwzmydj-pixel/olist-text-to-sql-agent.git
 cd olist-text-to-sql-agent
 cp .env.example .env                 # add your OPENAI_API_KEY
-
-# Download the dataset (~45 MB) into data/raw/
-curl -L -o olist.zip https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce
-unzip olist.zip -d data/raw && rm olist.zip
-
-docker compose up                    # first start builds the warehouse
+docker compose up                    # first start downloads the data (~45 MB) and builds the warehouse
 ```
 
 Open **http://localhost:8501** for the UI, or call the API at **http://localhost:8000** (interactive docs at `/docs`).
@@ -124,6 +119,7 @@ Open **http://localhost:8501** for the UI, or call the API at **http://localhost
 python3.13 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
+python -m olist_agent.download                                  # Olist CSVs -> data/raw
 python -m olist_agent.load_raw                                  # CSVs -> DuckDB
 (cd dbt && dbt build --profiles-dir . --project-dir .)          # models + data tests
 
@@ -135,6 +131,10 @@ python evals/report.py --since 20261208T0115                    # results table
 uvicorn olist_agent.api:app                                     # API on :8000
 streamlit run src/olist_agent/ui.py                             # UI on :8501
 ```
+
+### Deploying to Hugging Face Spaces
+
+`python scripts/deploy_space.py` creates or updates a Docker Space that runs the API and the UI in one container. The API listens only inside the container, and the UI asks for `APP_PASSWORD` so visitors can't spend your OpenAI credits. Set `HF_TOKEN`, `OPENAI_API_KEY` and `APP_PASSWORD` in `.env`; the key and password are stored as encrypted Space secrets.
 
 ## Project structure
 
@@ -150,10 +150,11 @@ src/olist_agent/
   evaluation.py         execution-accuracy scoring, router evaluation
   api.py                FastAPI app
   ui.py, charts.py, client.py   Streamlit UI
-  load_raw.py           CSV -> DuckDB loader
+  download.py, load_raw.py   dataset download, CSV -> DuckDB loader
 dbt/                    staging + mart models, docs, data tests
 evals/                  questions.yaml, ambiguous.yaml, run.py, report.py, results/
-tests/                  57 unit tests (fake LLM, no network)
+scripts/deploy_space.py Hugging Face Spaces deployment
+tests/                  61 unit tests (fake LLM, no network)
 ```
 
 ## Tech stack
