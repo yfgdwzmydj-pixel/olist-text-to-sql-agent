@@ -1,6 +1,8 @@
 """Streamlit chat UI for the agent.
 
-Run with: ``streamlit run src/olist_agent/ui.py`` (the API must be running).
+Run with: ``streamlit run src/olist_agent/ui.py``.
+With ``OLIST_API_URL`` set, the UI calls the FastAPI service; otherwise it builds the warehouse
+if needed and runs the agent in-process (used on Streamlit Community Cloud).
 Set ``APP_PASSWORD`` to require a password, e.g. on a public deployment.
 """
 
@@ -12,9 +14,9 @@ import pandas as pd
 import streamlit as st
 
 from olist_agent.charts import choose_chart
-from olist_agent.client import AgentClient, AgentReply
+from olist_agent.client import AgentClient, AgentReply, Client, LocalAgentClient
 
-API_URL = os.environ.get("OLIST_API_URL", "http://localhost:8000")
+API_URL = os.environ.get("OLIST_API_URL")
 EXAMPLES = (
     "What are the top 5 product categories by item revenue?",
     "How many orders were placed in each month of 2017?",
@@ -23,9 +25,19 @@ EXAMPLES = (
 )
 
 
-@st.cache_resource
-def get_client() -> AgentClient:
-    return AgentClient(API_URL)
+@st.cache_resource(show_spinner="Preparing the data warehouse (first start takes about a minute)…")
+def get_client() -> Client:
+    if API_URL:
+        return AgentClient(API_URL)
+    import duckdb
+
+    from olist_agent.agent.factory import build_clarifying_agent
+    from olist_agent.config import WAREHOUSE_PATH
+    from olist_agent.warehouse import ensure_warehouse
+
+    ensure_warehouse()
+    connection = duckdb.connect(str(WAREHOUSE_PATH), read_only=True)
+    return LocalAgentClient(build_clarifying_agent(connection))
 
 
 def render_reply(reply: AgentReply) -> None:
@@ -110,7 +122,7 @@ def main() -> None:
             with st.chat_message("user"):
                 st.markdown(_escape(message["text"]))
         elif message["role"] == "error":
-            st.error(f"Could not reach the agent API at {API_URL}: {message['text']}")
+            st.error(f"Could not reach the agent: {message['text']}")
         else:
             with st.chat_message("assistant"):
                 render_reply(message["reply"])

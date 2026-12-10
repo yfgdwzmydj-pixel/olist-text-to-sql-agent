@@ -128,13 +128,25 @@ python evals/run.py --check-gold                                # verify gold SQ
 python evals/run.py --agent validated                           # full eval (~$0.09)
 python evals/report.py --since 20261208T0115                    # results table
 
-uvicorn olist_agent.api:app                                     # API on :8000
-streamlit run src/olist_agent/ui.py                             # UI on :8501
+streamlit run src/olist_agent/ui.py                             # UI on :8501, agent in-process
+uvicorn olist_agent.api:app                                     # or: API on :8000, and run the UI
+OLIST_API_URL=http://localhost:8000 streamlit run src/olist_agent/ui.py   # against it
 ```
 
-### Deploying to Hugging Face Spaces
+### Deploying (Streamlit Community Cloud)
 
-`python scripts/deploy_space.py` creates or updates a Docker Space that runs the API and the UI in one container. The API listens only inside the container, and the UI asks for `APP_PASSWORD` so visitors can't spend your OpenAI credits. Set `HF_TOKEN`, `OPENAI_API_KEY` and `APP_PASSWORD` in `.env`; the key and password are stored as encrypted Space secrets.
+The UI runs on its own when `OLIST_API_URL` is unset: on first start it downloads the data, builds the warehouse with dbt (~30 s) and runs the agent in-process. To deploy:
+
+1. At [share.streamlit.io](https://share.streamlit.io), sign in with GitHub and choose **Create app → Deploy a public app from GitHub**.
+2. Repository: this repo, branch `main`, main file path `src/olist_agent/ui.py`.
+3. **Advanced settings:** Python 3.12, and these secrets:
+   ```toml
+   OPENAI_API_KEY = "sk-..."
+   APP_PASSWORD = "choose-a-password"
+   ```
+   `APP_PASSWORD` puts the app behind a password so visitors can't spend your OpenAI credits; set a spending limit on the key as well.
+
+`requirements.txt` installs this repo, so dependencies stay declared in one place (`pyproject.toml`). For hosts that run one Docker container on one port, `docker run … <image> single` serves the UI on :7860 with the API reachable only inside the container.
 
 ## Project structure
 
@@ -150,11 +162,10 @@ src/olist_agent/
   evaluation.py         execution-accuracy scoring, router evaluation
   api.py                FastAPI app
   ui.py, charts.py, client.py   Streamlit UI
-  download.py, load_raw.py   dataset download, CSV -> DuckDB loader
+  download.py, load_raw.py, warehouse.py   download, CSV -> DuckDB, full warehouse build
 dbt/                    staging + mart models, docs, data tests
 evals/                  questions.yaml, ambiguous.yaml, run.py, report.py, results/
-scripts/deploy_space.py Hugging Face Spaces deployment
-tests/                  61 unit tests (fake LLM, no network)
+tests/                  62 unit tests (fake LLM, no network)
 ```
 
 ## Tech stack
@@ -163,7 +174,7 @@ Python 3.13 · LangGraph · OpenAI (gpt-4.1-mini, text-embedding-3-small) · Duc
 
 ## Limitations and next steps
 
-- **One request at a time.** DuckDB connections aren't thread-safe, so the API serializes agent runs; a production version would use one cursor per request.
+- **One request at a time.** DuckDB connections aren't thread-safe, so the API (and the in-process UI) serialize agent runs; a production version would use one cursor per request.
 - **In-memory checkpoints.** Paused conversations are lost on restart; a SQLite or Postgres checkpointer would fix that.
 - **The CI eval step is optional.** It runs a 15-question accuracy gate only when an `OPENAI_API_KEY` repository secret is set.
 - **Next:** few-shot examples chosen by similarity for the hard questions (where accuracy is lowest), and testing the router on real user questions rather than written ones.

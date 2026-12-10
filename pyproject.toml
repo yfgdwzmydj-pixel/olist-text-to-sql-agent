@@ -3,11 +3,11 @@ name = "olist-text-to-sql-agent"
 version = "0.1.0"
 description = "Text-to-SQL analytics agent over the Olist e-commerce dataset, with evals."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.12"
 dependencies = ["duckdb>=1.1,<3", "dbt-duckdb>=1.9,<2", "pyyaml>=6", "langgraph>=1.0,<2", "openai>=1.50", "python-dotenv>=1.0", "sqlglot>=26", "fastapi>=0.115", "uvicorn[standard]>=0.32", "streamlit>=1.40", "httpx>=0.27"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "types-PyYAML", "pandas-stubs", "huggingface_hub>=0.25"]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "types-PyYAML", "pandas-stubs"]
 
 [build-system]
 requires = ["hatchling"]
@@ -21,11 +21,11 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "evals", "scripts"]
+files = ["src", "tests", "evals"]
